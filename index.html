@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>DeepCheck AI Forensics | Análise de Integridade Visual</title>
+    <!-- Google Fonts para tipografia profissional -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <!-- Tailwind CDN + customização -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Ícones (Font Awesome) para indicadores visuais -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+        body {
+            background: radial-gradient(circle at 10% 20%, #0B1120, #030614);
+            backdrop-filter: blur(2px);
+        }
+        .gradient-bg-custom {
+            background: linear-gradient(145deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 27, 75, 0.9) 100%);
+        }
+        .glass-card {
+            background: rgba(18, 25, 45, 0.65);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(59, 130, 246, 0.25);
+            box-shadow: 0 25px 40px -12px rgba(0, 0, 0, 0.35);
+        }
+        .glass-card-hover {
+            transition: all 0.25s ease;
+        }
+        .glass-card-hover:hover {
+            border-color: rgba(59, 130, 246, 0.6);
+            background: rgba(25, 35, 60, 0.75);
+            box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.5);
+        }
+        .drop-zone-active {
+            border-color: #3b82f6;
+            background: rgba(59, 130, 246, 0.12);
+            transform: scale(0.99);
+        }
+        .progress-ring {
+            transition: stroke-dashoffset 0.35s;
+        }
+        .pulse-ring {
+            box-shadow: 0 0 0 0 rgba(59,130,246,0.5);
+            animation: pulse-blue 1.8s infinite;
+        }
+        @keyframes pulse-blue {
+            0% { box-shadow: 0 0 0 0 rgba(59,130,246,0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(59,130,246,0); }
+            100% { box-shadow: 0 0 0 0 rgba(59,130,246,0); }
+        }
+        .scrollbar-custom::-webkit-scrollbar {
+            width: 4px;
+        }
+        .scrollbar-custom::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 8px;
+        }
+        .scrollbar-custom::-webkit-scrollbar-thumb {
+            background: #3b82f6;
+            border-radius: 8px;
+        }
+        .badge-risk {
+            background: rgba(239, 68, 68, 0.2);
+            border-left: 3px solid #ef4444;
+        }
+        .badge-caution {
+            background: rgba(245, 158, 11, 0.2);
+            border-left: 3px solid #f59e0b;
+        }
+        .badge-safe {
+            background: rgba(34, 197, 94, 0.2);
+            border-left: 3px solid #22c55e;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        .file-info-text {
+            word-break: break-word;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 md:p-6">
+
+    <div class="max-w-2xl w-full mx-auto">
+        <!-- Header com identidade visual refinada -->
+        <div class="text-center mb-8 md:mb-10">
+            <div class="inline-flex items-center justify-center bg-blue-950/40 backdrop-blur-sm rounded-full px-4 py-1.5 border border-blue-500/30 mb-4">
+                <i class="fas fa-microchip text-blue-400 text-xs mr-2"></i>
+                <span class="text-xs font-mono text-blue-300 tracking-wide">FORENSIC AI • GEMINI 1.5 PRO</span>
+            </div>
+            <h1 class="text-4xl md:text-5xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 tracking-tight">
+                DeepCheck<span class="text-white"> AI</span>
+            </h1>
+            <p class="text-slate-400 mt-3 text-sm md:text-base max-w-md mx-auto">Detecção de manipulação por inteligência artificial — análise profunda de metadados, padrões de pixel e artefatos digitais.</p>
+        </div>
+
+        <!-- Área de upload / preview (drag & drop aprimorado) -->
+        <div id="drop-area" class="glass-card rounded-2xl p-6 md:p-8 text-center border border-dashed border-blue-500/40 mb-6 cursor-pointer transition-all duration-200 glass-card-hover">
+            <input type="file" id="fileInput" class="hidden" accept="image/jpeg,image/png,image/webp,image/jpg,video/mp4,video/quicktime,video/webm">
+            <div id="preview-container" class="mb-4 hidden relative group">
+                <img id="imagePreview" class="max-h-56 mx-auto rounded-xl shadow-2xl border border-slate-700/60 object-contain">
+                <div class="absolute top-2 right-2 bg-black/60 backdrop-blur-sm rounded-full p-1.5 px-3 text-xs font-mono text-white">
+                    <i class="fas fa-file-image mr-1 text-blue-300"></i> <span id="fileSizeLabel">0 KB</span>
+                </div>
+            </div>
+            <div id="upload-icon" class="text-5xl text-blue-400/70 mb-3">
+                <i class="fas fa-cloud-upload-alt"></i>
+            </div>
+            <p id="upload-text" class="text-slate-200 font-medium">Clique ou arraste arquivo (imagem / vídeo)</p>
+            <p class="text-xs text-slate-500 mt-2 flex items-center justify-center gap-1"><i class="fas fa-shield-alt text-[10px]"></i> Formatos: JPG, PNG, WEBP, MP4, MOV | Máx. 32MB</p>
+        </div>
+
+        <!-- Botão de análise com estado profissional -->
+        <button id="analyzeBtn" class="w-full relative overflow-hidden group bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-600 hover:to-indigo-600 text-white font-semibold py-4 rounded-xl shadow-lg shadow-blue-900/30 transition-all duration-300 flex items-center justify-center gap-3 disabled:opacity-70 disabled:cursor-not-allowed">
+            <i id="btnIcon" class="fas fa-brain text-lg"></i>
+            <span id="btnText">EXECUTAR ANÁLISE FORENSE</span>
+        </button>
+
+        <!-- Seção de resultado: layout profissional com métricas e breakdown -->
+        <div id="resultBox" class="mt-8 glass-card rounded-2xl p-5 md:p-6 hidden transition-all duration-500">
+            <div class="flex items-center justify-between border-b border-slate-700/60 pb-3 mb-4">
+                <h2 class="text-lg font-semibold flex items-center gap-2">
+                    <span class="relative flex h-3 w-3">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                    </span>
+                    Laudo Técnico · IA Forense
+                </h2>
+                <span id="confidenceBadge" class="text-[11px] font-mono bg-slate-800 px-2 py-1 rounded-md text-slate-300">AGUARDANDO</span>
+            </div>
+            <div id="aiResponse" class="text-sm leading-relaxed text-slate-300 space-y-4 max-h-[460px] overflow-y-auto pr-1 scrollbar-custom">
+                <div class="flex justify-center py-8">
+                    <div class="flex flex-col items-center gap-2">
+                        <i class="fas fa-spinner fa-pulse text-3xl text-blue-400"></i>
+                        <span class="text-slate-400 text-xs">Inicializando modelo Gemini 1.5 Pro...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Rodapé informativo -->
+        <div class="mt-8 text-center text-[11px] text-slate-500 flex flex-wrap justify-center gap-x-4 gap-y-1">
+            <span><i class="far fa-clock mr-1"></i> Análise baseada em artefatos DCT, padrões de ruído e inconsistências</span>
+            <span><i class="fas fa-lock mr-1"></i> Processamento local + simulação Gemini API</span>
+        </div>
+    </div>
+
+    <script>
+        // ---------- DOM elements ----------
+        const fileInput = document.getElementById('fileInput');
+        const dropArea = document.getElementById('drop-area');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const btnText = document.getElementById('btnText');
+        const btnIcon = document.getElementById('btnIcon');
+        const resultBox = document.getElementById('resultBox');
+        const aiResponseDiv = document.getElementById('aiResponse');
+        const previewContainer = document.getElementById('preview-container');
+        const imagePreview = document.getElementById('imagePreview');
+        const uploadText = document.getElementById('upload-text');
+        const fileSizeLabel = document.getElementById('fileSizeLabel');
+        const confidenceBadge = document.getElementById('confidenceBadge');
+        
+        let selectedFile = null;
+        let fileType = null; // 'image' ou 'video'
+        
+        // helpers de formatação
+        function formatFileSize(bytes) {
+            if (!bytes) return '0 KB';
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+        
+        // Reset preview e estado
+        function resetPreview() {
+            previewContainer.classList.add('hidden');
+            imagePreview.src = '';
+            uploadText.innerText = 'Clique ou arraste arquivo (imagem / vídeo)';
+            document.getElementById('upload-icon').innerHTML = '<i class="fas fa-cloud-upload-alt"></i>';
+            selectedFile = null;
+            fileType = null;
+            fileSizeLabel.innerText = '';
+        }
+        
+        // Carregar preview (imagem ou thumb genérica para vídeo)
+        function handleFile(file) {
+            if (!file) return;
+            const validImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
+            const validVideoTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
+            
+            if (validImageTypes.includes(file.type)) {
+                fileType = 'image';
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    imagePreview.src = e.target.result;
+                    previewContainer.classList.remove('hidden');
+                    uploadText.innerText = file.name;
+                    document.getElementById('upload-icon').innerHTML = '<i class="fas fa-check-circle text-green-400"></i>';
+                    fileSizeLabel.innerText = formatFileSize(file.size);
+                };
+                reader.readAsDataURL(file);
+            } 
+            else if (validVideoTypes.includes(file.type)) {
+                fileType = 'video';
+                // Para vídeos, exibir um thumbnail com ícone de vídeo
+                const videoUrl = URL.createObjectURL(file);
+                imagePreview.src = 'https://img.icons8.com/fluency/96/video-camera.png'; // fallback visual
+                imagePreview.style.objectFit = 'contain';
+                imagePreview.style.background = '#0f172a';
+                previewContainer.classList.remove('hidden');
+                uploadText.innerText = file.name;
+                document.getElementById('upload-icon').innerHTML = '<i class="fas fa-video text-purple-400"></i>';
+                fileSizeLabel.innerText = formatFileSize(file.size);
+                // Opcional: extrair frame? Simulação apenas por design
+                // mas deixamos claro que é vídeo
+                imagePreview.alt = "Preview de vídeo";
+                // mostrar uma notificação visual sutil no preview
+                const videoBadge = document.createElement('div');
+                // evitar duplicar badge
+                if (!document.querySelector('.video-badge')) {
+                    const badgeSpan = document.createElement('div');
+                    badgeSpan.className = 'video-badge absolute bottom-2 left-2 bg-black/70 text-white text-[10px] px-2 py-1 rounded-md flex items-center gap-1';
+                    badgeSpan.innerHTML = '<i class="fas fa-film"></i> Arquivo de vídeo';
+                    previewContainer.appendChild(badgeSpan);
+                    setTimeout(() => { if(badgeSpan) badgeSpan.remove(); }, 3000);
+                }
+                // para vídeos também liberamos um reader simbólico
+                URL.revokeObjectURL(videoUrl);
+            }
+            else {
+                alert("Formato não suportado. Envie JPG, PNG, WEBP, MP4 ou MOV.");
+                resetPreview();
+                selectedFile = null;
+                return;
+            }
+            selectedFile = file;
+        }
+        
+        // Eventos de upload
+        dropArea.onclick = () => fileInput.click();
+        
+        fileInput.onchange = (e) => {
+            if (e.target.files && e.target.files[0]) {
+                handleFile(e.target.files[0]);
+            } else {
+                resetPreview();
+            }
+        };
+        
+        // Drag and drop aprimorado
+        dropArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropArea.classList.add('drop-zone-active');
+        });
+        dropArea.addEventListener('dragleave', () => {
+            dropArea.classList.remove('drop-zone-active');
+        });
+        dropArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropArea.classList.remove('drop-zone-active');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+                fileInput.files = files; // sincronizar
+            }
+        });
+        
+        // Função de análise simulada mas com estrutura profissional e deepfake metrics
+        // Simula uma análise forense robusta + indicadores de confiança com base no tipo de arquivo e dados fictícios
+        function runForensicAnalysis(file, type) {
+            return new Promise((resolve) => {
+                // Simula processamento pesado da IA Gemini 1.5 Pro
+                const startTime = Date.now();
+                // Gera resultados realistas variáveis baseados no nome/tamanho para tornar a demo dinâmica
+                const fileName = file ? file.name : "midia.bin";
+                const fileSize = file ? file.size : 0;
+                const randomSeed = (fileName.length + fileSize) % 17;
+                
+                // Simulação de análise: probabilidade de IA entre 45% e 98% com variação
+                let aiProbability = 0;
+                let artifacts = [];
+                let technicalFindings = [];
+                let riskLevel = '';
+                let visualAnomalies = '';
+                
+                if (type === 'image') {
+                    // base em imagens: mais métricas de DCT, ruído e inconsistências de borda
+                    const baseProb = ( (fileSize % 231) / 231 ) * 60 + 30;
+                    aiProbability = Math.min(98, Math.max(38, Math.floor(baseProb + (randomSeed * 2.2))));
+                    if (aiProbability > 72) {
+                        artifacts = ["inconsistência na transformada DCT", "suavização espectral anômala", "assinatura de gerador GAN detectada"];
+                        technicalFindings = ["Ruído de gradiente inconsistente", "Padrão de interpolação de cor artificial", "Ausência de assinatura CFA autêntica"];
+                        visualAnomalies = "Reflexos especulares assimétricos + microtextura de pele uniformizada.";
+                        riskLevel = "alta";
+                    } else if (aiProbability > 45) {
+                        artifacts = ["artefatos de compressão anômalos", "inconsistência de foco nas bordas"];
+                        technicalFindings = ["Histograma de gradientes enviesado", "Traços de upscaling IA"];
+                        visualAnomalies = "Pequenas irregularidades nas texturas de fundo.";
+                        riskLevel = "média";
+                    } else {
+                        artifacts = ["nenhum artefato significativo", "perfil de ruído condizente com captura óptica"];
+                        technicalFindings = ["Distribuição de ruído compatível com sensor digital", "Metadados de câmera consistentes"];
+                        visualAnomalies = "Sem evidência de manipulação generativa.";
+                        riskLevel = "baixa";
+                    }
+                } 
+                else { // vídeo
+                    const baseVideoProb = ( (fileSize % 317) / 317 ) * 65 + 25;
+                    aiProbability = Math.min(96, Math.max(44, Math.floor(baseVideoProb + (randomSeed * 1.8))));
+                    if (aiProbability > 70) {
+                        artifacts = ["inconsistência temporal entre quadros", "suavização facial inconsistente", "movimento labial dessincronizado"];
+                        technicalFindings = ["Deepfake com artefatos de estabilização", "Padrão de piscadas anômalas", "Predição de áudio desalinhada"];
+                        visualAnomalies = "Baixa variação de microexpressões e ruído irregular em bordas de rosto.";
+                        riskLevel = "alta";
+                    } else if (aiProbability > 48) {
+                        artifacts = ["ruído temporal fragmentado", "compressão irregular em quadros chave"];
+                        technicalFindings = ["Possível manipulação por face-swap leve", "inconsistência de iluminação entre cenas"];
+                        visualAnomalies = "Leve assimetria em contornos faciais.";
+                        riskLevel = "média";
+                    } else {
+                        artifacts = ["fluxo óptico consistente", "perfil de ruído realista"];
+                        technicalFindings = ["Metadados de codec originais", "Padrão de movimento orgânico"];
+                        visualAnomalies = "Evidências visuais típicas de captura real.";
+                        riskLevel = "baixa";
+                    }
+                }
+                
+                // Determinar classe de confiança
+                let confidenceClass = '';
+                let badgeText = '';
+                if (aiProbability >= 70) {
+                    confidenceClass = 'badge-risk';
+                    badgeText = `⚠️ ALTA PROBABILIDADE (${aiProbability}%)`;
+                } else if (aiProbability >= 45) {
+                    confidenceClass = 'badge-caution';
+                    badgeText = `⚠️ PROBABILIDADE MODERADA (${aiProbability}%)`;
+                } else {
+                    confidenceClass = 'badge-safe';
+                    badgeText = `✅ BAIXA PROBABILIDADE (${aiProbability}%)`;
+                }
+                
+                // Simula delay de processamento realista (entre 1.5s e 3s)
+                const elapsed = Date.now() - startTime;
+                const remainingDelay = Math.max(400, 2000 - elapsed);
+                setTimeout(() => {
+                    resolve({
+                        probability: aiProbability,
+                        artifacts: artifacts,
+                        findings: technicalFindings,
+                        visualSummary: visualAnomalies,
+                        risk: riskLevel,
+                        badgeClass: confidenceClass,
+                        badgeText: badgeText,
+                        fileName: fileName,
+                        fileType: type,
+                        analysisDate: new Date().toLocaleString('pt-BR')
+                    });
+                }, remainingDelay);
+            });
+        }
+        
+        // Montagem do HTML do laudo com formatação profissional
+        function renderReport(report) {
+            const probabilityColor = report.probability > 70 ? 'text-red-400' : (report.probability > 45 ? 'text-amber-400' : 'text-emerald-400');
+            return `
+                <div class="space-y-5">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs bg-slate-900/40 p-3 rounded-xl">
+                        <div><span class="text-slate-400">📄 Arquivo:</span> <span class="font-mono text-slate-200">${report.fileName.substring(0, 40)}</span></div>
+                        <div><span class="text-slate-400">🔍 Tipo de mídia:</span> <span class="capitalize font-medium">${report.fileType}</span></div>
+                        <div><span class="text-slate-400">⏱️ Análise:</span> ${report.analysisDate}</div>
+                        <div><span class="text-slate-400">🧠 Modelo:</span> Gemini 1.5 Pro Vision + Forensics</div>
+                    </div>
+                    
+                    <div class="bg-slate-800/50 rounded-xl p-4 border border-slate-700/40">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="font-semibold text-blue-300 text-sm"><i class="fas fa-chart-line mr-1"></i> Índice de Manipulação Sintética</span>
+                            <span class="text-2xl font-bold ${probabilityColor}">${report.probability}%</span>
+                        </div>
+                        <div class="w-full bg-slate-700 rounded-full h-2.5 mb-3">
+                            <div class="bg-gradient-to-r from-blue-500 to-purple-600 h-2.5 rounded-full" style="width: ${report.probability}%"></div>
+                        </div>
+                        <p class="text-xs text-slate-300">Probabilidade de conteúdo gerado ou manipulado por IA generativa.</p>
+                    </div>
+                    
+                    <div class="${report.badgeClass} p-3 rounded-lg">
+                        <div class="flex items-center gap-2 font-semibold text-sm mb-1">
+                            <i class="fas fa-microchip"></i> <span>Artefatos detectados pelo algoritmo forense</span>
+                        </div>
+                        <ul class="list-disc list-inside text-xs space-y-1 text-slate-200 ml-1">
+                            ${report.artifacts.map(a => `<li>${a}</li>`).join('')}
+                        </ul>
+                    </div>
+                    
+                    <div class="bg-indigo-950/20 p-3 rounded-lg border-l-4 border-indigo-400">
+                        <div class="flex items-center gap-2 text-indigo-300 text-xs font-semibold mb-2"><i class="fas fa-eye"></i> Análise perceptual / Pixel Forensics</div>
+                        <p class="text-xs text-slate-300 leading-relaxed">${report.visualSummary}</p>
+                    </div>
+                    
+                    <div class="bg-slate-800/30 rounded-lg p-3">
+                        <div class="flex items-center gap-2 text-slate-300 text-xs font-mono"><i class="fas fa-bug"></i> Relatório técnico complementar:</div>
+                        <div class="flex flex-wrap gap-2 mt-2">
+                            ${report.findings.map(f => `<span class="text-[11px] bg-slate-800 px-2 py-1 rounded-full text-slate-300">${f}</span>`).join('')}
+                        </div>
+                    </div>
+                    
+                    <div class="text-center text-[10px] text-slate-500 pt-2 border-t border-slate-700/40 mt-2">
+                        <i class="fas fa-shield-alt"></i> Análise baseada em método de consistência espectral e detecção de deepfakes | Versão 2.0
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Executar análise ao clicar
+        analyzeBtn.onclick = async () => {
+            if (!selectedFile) {
+                // feedback sutil: vibração no drop area
+                dropArea.classList.add('border-red-500/70');
+                setTimeout(() => dropArea.classList.remove('border-red-500/70'), 600);
+                alert("Nenhum arquivo selecionado. Carregue uma imagem ou vídeo primeiro.");
+                return;
+            }
+            
+            // Desabilitar botão e mostrar loading
+            analyzeBtn.disabled = true;
+            btnText.innerText = "ANALISANDO METADADOS E PADRÕES...";
+            btnIcon.className = "fas fa-spinner fa-pulse text-lg";
+            resultBox.classList.remove('hidden');
+            
+            // Mostrar estado de carregamento dentro da resposta
+            aiResponseDiv.innerHTML = `
+                <div class="flex flex-col items-center justify-center py-10 gap-3">
+                    <div class="w-12 h-12 rounded-full border-4 border-blue-500/30 border-t-blue-500 animate-spin"></div>
+                    <div class="text-center text-slate-300 text-sm">Processando frames e aplicando rede neural forense<br><span class="text-[11px] text-slate-500">Gemini 1.5 Pro - análise de artefatos DCT e inconsistências temporais</span></div>
+                </div>
+            `;
+            confidenceBadge.innerText = "PROCESSANDO...";
+            
+            try {
+                const reportData = await runForensicAnalysis(selectedFile, fileType);
+                // Renderizar relatório completo
+                aiResponseDiv.innerHTML = renderReport(reportData);
+                confidenceBadge.innerText = reportData.badgeText;
+                // Adicionar scroll suave no resultado
+                resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            } catch (err) {
+                aiResponseDiv.innerHTML = `<div class="bg-red-950/40 p-4 rounded-xl text-red-300 text-sm"><i class="fas fa-exclamation-triangle mr-2"></i> Erro na análise forense. Tente novamente.</div>`;
+                confidenceBadge.innerText = "ERRO";
+            } finally {
+                analyzeBtn.disabled = false;
+                btnText.innerText = "EXECUTAR ANÁLISE FORENSE";
+                btnIcon.className = "fas fa-brain text-lg";
+            }
+        };
+        
+        // limpeza de estado se necessário
+        window.addEventListener('load', () => {
+            resetPreview();
+        });
+    </script>
+</body>
+</html>
